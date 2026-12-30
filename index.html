@@ -1,0 +1,1329 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#1a5f2a" />
+  <title>樹木特徵搜尋</title>
+  <style>
+    :root {
+      --green: #1a5f2a; --green-light: #2e8b45; --green-bg: #e8f5e9;
+      --accent: #f0a500; --text: #1a1a1a; --muted: #666; --card: #fff;
+      --border: #d0e0d0; --shadow: 0 2px 12px rgba(0,0,0,0.08); --radius: 14px;
+      --danger: #c62828; --header-h: 0px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      background: #f4f7f4; color: var(--text);
+      -webkit-tap-highlight-color: transparent;
+    }
+    body { display: flex; flex-direction: column; max-width: 640px; margin: 0 auto; min-height: 100dvh; }
+
+    header {
+      background: linear-gradient(135deg, var(--green), var(--green-light));
+      color: #fff; padding: 10px 14px 8px; position: sticky; top: 0; z-index: 100;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.15);
+    }
+    header .top-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    header h1 { font-size: 1.12rem; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+    header p { font-size: 0.7rem; opacity: 0.85; margin-top: 2px; }
+    .header-actions { display: flex; gap: 8px; flex-shrink: 0; }
+    .hdr-btn {
+      background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.4);
+      color: #fff; border-radius: 20px; padding: 5px 11px; font-size: 0.76rem;
+      font-weight: 600; cursor: pointer; white-space: nowrap;
+    }
+    .hdr-btn.primary { background: #fff; color: var(--green); }
+
+    .search-wrap { background: var(--green); padding: 0 10px 10px; position: sticky; top: var(--header-h); z-index: 99; }
+    .search-box {
+      display: flex; align-items: center; background: #fff; border-radius: 50px;
+      padding: 9px 12px; box-shadow: var(--shadow); gap: 6px;
+    }
+    .search-box input { flex: 1; border: none; outline: none; font-size: 0.95rem; background: transparent; min-width: 0; }
+    .search-box input::placeholder { color: #999; }
+    .clear-btn { background: none; border: none; font-size: 1.15rem; color: #999; cursor: pointer; display: none; line-height: 1; }
+    .clear-btn.show { display: block; }
+    .modes { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+    .mode-btn {
+      background: rgba(255,255,255,0.18); border: 1px solid rgba(255,255,255,0.35);
+      color: #fff; border-radius: 20px; padding: 4px 11px; font-size: 0.75rem; cursor: pointer;
+    }
+    .mode-btn.active { background: #fff; color: var(--green); font-weight: 600; }
+
+    .toggle-features {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 12px; background: #eef5ee; border-bottom: 1px solid var(--border);
+      font-size: 0.84rem; color: var(--green); font-weight: 600; cursor: pointer; user-select: none;
+    }
+    .toggle-features .arrow { transition: transform 0.2s; font-size: 0.7rem; color: #888; }
+    .toggle-features.open .arrow { transform: rotate(180deg); }
+
+    .feature-panel {
+      background: #fff; border-bottom: 1px solid var(--border);
+      max-height: 0; overflow: hidden; transition: max-height 0.28s ease;
+    }
+    .feature-panel.open { max-height: 42vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+    .feature-panel-inner { padding: 6px 10px 12px; }
+    .fg-title { font-size: 0.7rem; color: var(--muted); margin: 8px 0 4px; font-weight: 600; }
+    .fg-title:first-child { margin-top: 2px; }
+    .fg-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .fchip {
+      background: #f0f4f0; border: 1px solid var(--border); border-radius: 14px;
+      padding: 5px 10px; font-size: 0.78rem; color: #333; cursor: pointer; user-select: none;
+      font-family: inherit;
+    }
+    .fchip.on { background: var(--green); color: #fff; border-color: var(--green); font-weight: 600; }
+    .fchip.exclude-on { background: #ffebee; color: var(--danger); border-color: #ef9a9a; font-weight: 600; }
+
+    .selected-bar {
+      display: none; flex-wrap: wrap; gap: 6px; padding: 8px 12px; align-items: center;
+      background: #fff8e6; border-bottom: 1px solid #f0e0b0; font-size: 0.78rem;
+    }
+    .selected-bar.show { display: flex; }
+    .sel-tag {
+      background: #fff; border: 1px solid #e0c060; border-radius: 12px;
+      padding: 2px 8px; color: #8a6d00; display: inline-flex; align-items: center; gap: 2px;
+    }
+    .sel-tag.excl { border-color: #ef9a9a; color: #c62828; background: #fff5f5; }
+    .sel-tag .x { margin-left: 4px; cursor: pointer; font-weight: 700; }
+
+    .suggest-bar {
+      display: none; padding: 8px 12px 10px;
+      background: #f3faf3; border-bottom: 1px solid #c8e0c8; font-size: 0.78rem;
+    }
+    .suggest-bar.show { display: block; }
+    .suggest-label {
+      color: var(--green); font-weight: 600; margin-bottom: 6px;
+      display: flex; align-items: center; gap: 4px;
+    }
+    .suggest-label small { font-weight: 400; color: #888; }
+    .suggest-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .schip {
+      background: #fff; border: 1px dashed var(--green); border-radius: 14px;
+      padding: 4px 10px; font-size: 0.76rem; color: var(--green); cursor: pointer;
+      font-family: inherit; user-select: none;
+    }
+    .schip:active { background: var(--green-bg); }
+    .schip .cnt { opacity: 0.55; font-size: 0.7rem; margin-left: 2px; }
+
+    main { flex: 1; overflow-y: auto; padding: 10px 12px 28px; -webkit-overflow-scrolling: touch; min-height: 0; }
+    .result-count { font-size: 0.86rem; color: var(--muted); padding: 2px 4px 10px; }
+    .result-count span { color: var(--green); font-weight: 600; }
+    .card {
+      background: var(--card); border-radius: var(--radius); padding: 14px 16px;
+      margin-bottom: 10px; box-shadow: var(--shadow); border: 1px solid var(--border);
+    }
+    .card.user-added { border-left: 4px solid var(--accent); background: #fffdf5; }
+    .card-name {
+      font-size: 1.1rem; font-weight: 700; color: var(--green); margin-bottom: 6px;
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    }
+    .family-tag, .user-tag {
+      font-size: 0.7rem; padding: 2px 8px; border-radius: 10px; font-weight: 500;
+    }
+    .family-tag { background: var(--green-bg); color: var(--green); }
+    .user-tag { background: #fff3cd; color: #856404; }
+    .card-features { font-size: 0.92rem; line-height: 1.55; color: #333; white-space: pre-wrap; }
+    .card-features mark { background: #fff3a0; color: #000; padding: 0 2px; border-radius: 2px; }
+    .card-photo { margin-top: 10px; border-radius: 10px; overflow: hidden; max-height: 200px; background: #eee; }
+    .card-photo img { width: 100%; height: auto; display: block; object-fit: cover; max-height: 200px; }
+    .card-links { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .card-links a, .card-links button {
+      font-size: 0.78rem; background: #e8f5e9; color: #1a5f2a; padding: 6px 12px;
+      border-radius: 16px; text-decoration: none; border: 1px solid #c8e6c9; font-weight: 500; cursor: pointer;
+    }
+    .card-links .del-btn { background: #ffebee; color: var(--danger); border-color: #ffcdd2; margin-left: auto; }
+
+    .empty { text-align: center; padding: 36px 20px; color: var(--muted); }
+    .empty .big { font-size: 2.5rem; margin-bottom: 10px; }
+    .empty p { font-size: 0.92rem; line-height: 1.55; }
+    .tip-box {
+      background: #f0f7ff; border: 1px solid #c5d9f0; border-radius: 10px;
+      padding: 10px 12px; margin: 8px 0 4px; font-size: 0.8rem; color: #345; line-height: 1.5; text-align: left;
+    }
+
+    #toTop {
+      position: fixed; bottom: 20px; right: max(14px, calc(50% - 320px + 14px));
+      width: 40px; height: 40px; border-radius: 50%; background: var(--green); color: #fff;
+      border: none; font-size: 1.15rem; box-shadow: 0 3px 12px rgba(0,0,0,0.25);
+      cursor: pointer; opacity: 0; pointer-events: none; transition: opacity 0.25s; z-index: 50;
+      display: flex; align-items: center; justify-content: center;
+    }
+    #toTop.show { opacity: 1; pointer-events: auto; }
+
+    footer { text-align: center; padding: 10px; font-size: 0.7rem; color: #999; border-top: 1px solid #e0e8e0; }
+
+    /* Modal */
+    .modal-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 200;
+      display: none; align-items: flex-end; justify-content: center;
+    }
+    .modal-overlay.show { display: flex; }
+    .modal {
+      background: #fff; width: 100%; max-width: 640px; max-height: 92dvh;
+      border-radius: 18px 18px 0 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
+      padding-bottom: env(safe-area-inset-bottom, 12px);
+    }
+    .modal-header {
+      position: sticky; top: 0; background: #fff; padding: 14px 16px;
+      border-bottom: 1px solid #eee; display: flex; align-items: center; justify-content: space-between; z-index: 5;
+    }
+    .modal-header h2 { font-size: 1.08rem; color: var(--green); }
+    .modal-close { background: none; border: none; font-size: 1.4rem; color: #888; cursor: pointer; padding: 4px 8px; }
+    .modal-body { padding: 16px; }
+    .form-group { margin-bottom: 14px; }
+    .form-group label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 6px; }
+    .form-group label .req { color: var(--danger); }
+    .form-group input[type="text"], .form-group textarea {
+      width: 100%; border: 1px solid #ccc; border-radius: 10px; padding: 10px 12px;
+      font-size: 1rem; font-family: inherit; background: #fafafa; outline: none;
+    }
+    .form-group textarea { min-height: 100px; resize: vertical; line-height: 1.5; }
+    .form-note { font-size: 0.76rem; color: #888; margin-top: 4px; line-height: 1.4; }
+    .photo-area {
+      border: 2px dashed #bbb; border-radius: 12px; padding: 16px; text-align: center;
+      background: #fafafa; cursor: pointer; position: relative;
+    }
+    .photo-area.has-photo { border-style: solid; border-color: var(--green); padding: 8px; }
+    .photo-area input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+    .photo-preview { max-width: 100%; max-height: 180px; border-radius: 8px; display: none; margin: 0 auto; }
+    .photo-area.has-photo .photo-preview { display: block; }
+    .photo-area.has-photo .photo-placeholder { display: none; }
+    .photo-placeholder { color: #888; font-size: 0.88rem; line-height: 1.5; }
+    .photo-remove { display: none; margin-top: 8px; background: none; border: none; color: var(--danger); font-size: 0.82rem; cursor: pointer; }
+    .photo-area.has-photo .photo-remove { display: inline-block; }
+    .modal-footer {
+      padding: 12px 16px 18px; display: flex; gap: 10px; border-top: 1px solid #eee;
+      position: sticky; bottom: 0; background: #fff;
+    }
+    .modal-footer button {
+      flex: 1; padding: 12px; border-radius: 12px; font-size: 1rem; font-weight: 600; border: none; cursor: pointer;
+    }
+    .btn-cancel { background: #f0f0f0; color: #555; }
+    .btn-save { background: var(--green); color: #fff; }
+    .mgmt-actions { display: flex; flex-direction: column; gap: 10px; }
+    .mgmt-actions button {
+      padding: 12px; border-radius: 10px; border: 1px solid var(--border); background: #fff;
+      font-size: 0.95rem; cursor: pointer; text-align: left;
+    }
+    .mgmt-actions .danger { color: var(--danger); border-color: #ffcdd2; }
+  </style>
+</head>
+<body>
+  <header id="header">
+    <div class="top-row">
+      <div>
+        <h1><span>🌳</span> 樹木特徵搜尋</h1>
+        <p>點選特徵或輸入關鍵字 · 支援細微辨認特徵</p>
+      </div>
+      <div class="header-actions">
+        <button class="hdr-btn" id="mgmtBtn" title="管理本機資料">⚙</button>
+        <button class="hdr-btn primary" id="addBtn">＋ 新增</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="search-wrap" id="searchWrap">
+    <div class="search-box">
+      <span>🔍</span>
+      <input type="search" id="q" placeholder="輸入關鍵字，例如：葉背白 有刺" autocomplete="off" enterkeyhint="search" />
+      <button class="clear-btn" id="clearBtn">✕</button>
+    </div>
+    <div class="modes">
+      <button class="mode-btn active" data-mode="and">同時符合 (AND)</button>
+      <button class="mode-btn" data-mode="or">任一符合 (OR)</button>
+    </div>
+  </div>
+
+  <div class="toggle-features" id="toggleFeat">
+    <span>📋 點選特徵篩選（含細微特徵）</span>
+    <span class="arrow">▼</span>
+  </div>
+  <div class="feature-panel" id="featPanel">
+    <div class="feature-panel-inner" id="featInner"></div>
+  </div>
+  <div class="selected-bar" id="selBar"></div>
+  <div class="suggest-bar" id="suggestBar">
+    <div class="suggest-label">💡 建議下一步特徵 <small>（依目前符合品種統計）</small></div>
+    <div class="suggest-chips" id="suggestChips"></div>
+  </div>
+
+  <main id="main">
+    <div class="result-count" id="count"></div>
+    <div id="results"></div>
+  </main>
+
+  <button id="toTop" title="返回頂部">↑</button>
+  <footer>內建 <span id="builtinTotal"></span> 種 · 本機自訂 <span id="userTotal">0</span> 種 · 可離線使用</footer>
+
+  <!-- Add Modal -->
+  <div class="modal-overlay" id="addModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>新增樹木品種</h2>
+        <button class="modal-close" id="closeAdd">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label>品種名稱 <span class="req">*</span></label>
+          <input type="text" id="fName" placeholder="例如：九丁樹" maxlength="60" />
+        </div>
+        <div class="form-group">
+          <label>科名（選填）</label>
+          <input type="text" id="fFamily" placeholder="例如：樟科" maxlength="30" />
+        </div>
+        <div class="form-group">
+          <label>特徵描述 <span class="req">*</span></label>
+          <textarea id="fFeatures" placeholder="葉序、葉型、果實、樹皮等觀察特徵…"></textarea>
+        </div>
+        <div class="form-group">
+          <label>相片（選填）</label>
+          <div class="photo-area" id="photoArea">
+            <input type="file" id="fPhoto" accept="image/*" />
+            <div class="photo-placeholder"><div style="font-size:1.8rem;margin-bottom:4px">📷</div>拍照或從相簿選取</div>
+            <img class="photo-preview" id="photoPreview" alt="" />
+            <button type="button" class="photo-remove" id="photoRemove">移除相片</button>
+          </div>
+          <div class="form-note">相片會壓縮後存於本機 IndexedDB。</div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-cancel" id="cancelAdd">取消</button>
+        <button class="btn-save" id="saveAdd">儲存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mgmt Modal -->
+  <div class="modal-overlay" id="mgmtModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>本機資料管理</h2>
+        <button class="modal-close" id="closeMgmt">✕</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size:0.88rem;color:#555;margin-bottom:12px;line-height:1.5;">
+          自訂品種儲存在本裝置瀏覽器（IndexedDB）。清除網站資料會遺失，請定期匯出備份。
+        </p>
+        <div class="mgmt-actions">
+          <button id="exportBtn">📤 匯出全部自訂資料（JSON）</button>
+          <button id="importBtn">📥 匯入自訂資料</button>
+          <input type="file" id="importFile" accept=".json,application/json" style="display:none" />
+          <button id="clearUserBtn" class="danger">🗑 清除所有自訂品種</button>
+        </div>
+        <p style="font-size:0.78rem;color:#999;margin-top:14px;">目前自訂：<strong id="mgmtCount">0</strong> 個</p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-cancel" id="closeMgmt2" style="flex:1">關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+const TREES = [
+{"name":"穗花杉","features":"葉對生條形，種子核果狀有假種皮，稀有三尖杉科","family":"三尖杉科"},
+{"name":"五列木","features":"葉面革質，有紅嫩葉，白花，葉似細葉榕","family":"五列木科"},
+{"name":"刺通草","features":"單葉大掌狀深裂，有刺，原生五加科","family":"五加科"},
+{"name":"楤木","features":"樹幹有刺，二回羽狀複葉，小葉對生","family":"五加科"},
+{"name":"鴨腳木","features":"掌狀複葉，常見原生，五加科","family":"五加科"},
+{"name":"鵝掌柴","features":"掌狀複葉中央小葉柄較長兩側較短樹皮光滑分枝低樹冠廣闊，五加科","family":"五加科"},
+{"name":"第倫桃","features":"大葉，花白色，鋸齒，樹皮紅褐色，平滑，大塊薄片狀脫落","family":"五桠果科"},
+{"name":"小果柃","features":"與牛耳楓相似但葉片較小側脈較多及纖細葉柄較短(少於4cm)果基無宿存萼核果無被白粉","family":"交讓木科"},
+{"name":"牛耳楓","features":"似虎皮楠，果實有白粉，虎皮楠果實黑色","family":"交讓木科"},
+{"name":"虎皮楠","features":"葉聚生枝端輪生狀葉片較小側脈較多葉柄較短果基無宿存萼，交讓木科","family":"交讓木科"},
+{"name":"亞江欖仁","features":"單葉對生，果實有棱似楊桃，使君子科","family":"使君子科"},
+{"name":"小葉欖仁","features":"層次分明傘形樹冠，葉小倒卵，落葉前轉紅，樹皮平滑，常見行道","family":"使君子科"},
+{"name":"八角楓","features":"葉互生葉柄長葉片不裂或3-5裂葉基三出脈面粗糙底密絨毛聚花果表面有小瘤，八角楓科","family":"八角楓科"},
+{"name":"紅花八角","features":"葉互生，花紅，蓇葖果星狀，原生八角科","family":"八角科"},
+{"name":"亮葉冬青","features":"葉有光澤，核果紅，冬青科","family":"冬青科"},
+{"name":"救必應","features":"葉互生，核果，冬青科 (鐵冬青別名)","family":"冬青科"},
+{"name":"梅葉冬青","features":"莖有白色點狀皮孔，葉似梅，核果，原生冬青科","family":"冬青科"},
+{"name":"榕葉冬青","features":"葉頂端微凹側脈5-7對，冬青科","family":"冬青科"},
+{"name":"灰冬青","features":"葉較窄長，細鋸齒,樹皮有縱裂紋，漿果聚生枝條","family":"冬青科"},
+{"name":"細花冬青","features":"花細小，核果紅色，冬青科原生","family":"冬青科"},
+{"name":"綠冬青","features":"葉緣細圓齒，核果紅色，原生冬青科","family":"冬青科"},
+{"name":"老鼠刺","features":"上部有小鋸齒，葉脈橫向,中脈葉底 起","family":"冬青科"},
+{"name":"鐵冬青","features":"本地較大型冬青果期冬天鮮紅漿果簇生枝條，冬青科","family":"冬青科"},
+{"name":"大花紫薇","features":"葉較大對生，花大紫紅頂生圓錐，樹皮光滑，常見園林","family":"千屈菜科"},
+{"name":"紫薇","features":"樹皮光滑常剝落呈斑駁，花紫/粉/白頂生，蒴果，常見園林","family":"千屈菜科"},
+{"name":"南洋杉","features":"塔形樹冠，葉針狀/鱗片，枝輪生，常見園林","family":"南洋杉科"},
+{"name":"亮葉猴耳環","features":"小葉斜菱形基部極不等側莢果旋捲種子黑，含羞草科","family":"含羞草科"},
+{"name":"南洋楹","features":"花白色，後變成黃色，小葉長橢圓形","family":"含羞草科"},
+{"name":"台灣相思","features":"假葉 (葉狀柄) 披針形微彎鐮刀狀，頭狀花序金黃有微香，莢果扁平","family":"含羞草科"},
+{"name":"合歡","features":"二回羽狀複葉互生，小葉較尖，鐮刀型，樹皮似雙翼豆，皮孔，小葉對生，最上兩對羽片有腺體 象耳豆属Enterolobium 跟 合歡屬主要分別為莢果捲曲或彎作腎形，花粉紅","family":"含羞草科"},
+{"name":"大葉合歡","features":"二回羽狀複葉，總葉柄及葉軸有腺體，小葉4-8對","family":"含羞草科"},
+{"name":"大葉相思","features":"假葉較闊，主脈3-5條+網脈明顯，穗狀花序奶白，莢果線形旋捲","family":"含羞草科"},
+{"name":"海紅豆","features":"二回羽狀複葉小葉互生，種子鮮紅色光亮，含羞草科原生","family":"含羞草科"},
+{"name":"牛蹄豆","features":"枝幹有刺，羽狀複葉互生，羽片1對","family":"含羞草科"},
+{"name":"猴耳環","features":"小葉斜卵形基部略偏斜，莢果旋捲成環狀種子黑色，原生含羞草科","family":"含羞草科"},
+{"name":"耳果相思","features":"假葉，莢果成熟旋捲似耳朵，含羞草科","family":"含羞草科"},
+{"name":"象耳豆","features":"二回羽狀複葉互生，樹皮似雙翼豆，皮孔，小葉對生，最上兩對羽片有腺體 莢果捲曲或彎作腎形","family":"含羞草科"},
+{"name":"銀合歡","features":"二回羽狀複葉小葉細密，白花頭狀，有腺體","family":"含羞草科"},
+{"name":"雨樹","features":"二回羽狀複葉似大葉合歡，粉紅花頭狀，外來含羞草科","family":"含羞草科"},
+{"name":"馬占相思","features":"假葉闊主脈明顯，樹皮有皺摺或粗裂，穗狀花序奶白，莢果","family":"含羞草科"},
+{"name":"五月茶","features":"葉面常有白斑點側脈7-11對核果近球或橢圓成熟紅常見風水林，大戟科","family":"大戟科"},
+{"name":"土蜜樹","features":"單葉互生，葉背有毛，果小，原生","family":"大戟科"},
+{"name":"大沙葉","features":"葉大對生，根有固氮菌瘤，茜草科","family":"大戟科"},
+{"name":"山烏柏","features":"嫩葉紅色，葉柄頂端有1對腺體，有乳汁，冬天葉轉紅不完全落","family":"大戟科"},
+{"name":"山烏桕","features":"嫩葉紅冬天轉紅不完全落，葉柄頂端1對腺體有乳汁","family":"大戟科"},
+{"name":"木油桐","features":"葉心形或3裂，葉柄頂端有2腺體，白花，果大圓","family":"大戟科"},
+{"name":"木薯","features":"掌狀複葉，葉柄紅，黃白花，似木棉","family":"大戟科"},
+{"name":"烏桕","features":"葉菱形/三角，秋冬轉紅，葉柄頂端有2腺體，有乳汁，種子白蠟","family":"大戟科"},
+{"name":"白桐樹","features":"嫩葉兩面灰黃絨毛，成長葉葉底白或鐵鏽白密短毛基近葉柄處有2腺體","family":"大戟科"},
+{"name":"白桐樹 (白背葉)","features":"大葉，葉背白色，鋸齒，長柄，蒴果具3個分果爿，樹幹有大葉痕,","family":"大戟科"},
+{"name":"白楸","features":"葉柄盾狀著生葉底密生顆粒狀腺體掌狀脈明顯，大戟科","family":"大戟科"},
+{"name":"白背算盤子","features":"樹皮縱裂，枝條 \"之\"，葉基歪，紅嫩葉，蒴果扁球狀，白色的蠟質，有紅葉","family":"大戟科"},
+{"name":"白背葉","features":"葉底白色密毛，原生大戟科","family":"大戟科"},
+{"name":"石栗","features":"葉柄頂端有2枚扁圓形腺體，葉紙質卵形或3-5淺裂，大葉","family":"大戟科"},
+{"name":"禾串樹","features":"近樹腳的樹幹上有刺，葉像土蜜樹一樣長在一個平面上","family":"大戟科"},
+{"name":"秋楓","features":"三出複葉，小葉淺鋸齒，樹皮近平滑不縱裂 (對比重陽木有淺縱裂)","family":"大戟科"},
+{"name":"算盤子","features":"葉質堅硬葉面無毛有光澤帶黃綠側脈5-7條未達葉緣彎拱，葉柄頂端兩側各1小腺體，蒴果圓種皮橙紅","family":"大戟科"},
+{"name":"艾膠算盤子","features":"葉面常有紅色斑紋，樹皮縱裂，扁球形蒴果","family":"大戟科"},
+{"name":"蓖麻","features":"大葉，葉片單葉掌狀分裂，葉脈紫紅色","family":"大戟科"},
+{"name":"蝴蝶果","features":"樹皮片狀剝落，葉大，果似蝴蝶，大戟科","family":"大戟科"},
+{"name":"血桐","features":"大葉心形/盾形，葉柄長，基部微耳狀，果有刺或無刺","family":"大戟科"},
+{"name":"重陽木","features":"三出複葉，小葉有鋸齒，樹皮有淺縱裂 (對比秋楓近平滑)","family":"大戟科"},
+{"name":"銀柴","features":"單葉互生，葉背粉綠，果小圓，原生常見","family":"大戟科"},
+{"name":"餘甘子","features":"樹皮淡褐不規則塊狀薄片脫落核果扁球成熟綠白初食酸澀後甘，大戟科","family":"大戟科"},
+{"name":"香港算盤子","features":"似艾膠算盤子，葉基心型，無毛，葉革質,果生於葉腋 「白背算盤子」顧名思義，葉背有一層白色的蠟質。葉形較為短小，長 2.5-5.5cm，紙質(質感較薄)。果實也較小，長 6-8mm。 「艾膠算盤子」葉背淺綠色，葉片比例較長，亦大塊一點，長 6-16cm，革質(質感較厚硬)。果實也較大，直徑 12-18mm。","family":"大戟科"},
+{"name":"鴨公樹","features":"葉似陰香但羽狀脈，全株有香氣，原生樟科","family":"大戟科"},
+{"name":"黃桐","features":"大葉，腺體，落黃葉，長葉柄，樹皮似樹頭菜","family":"大戟科"},
+{"name":"黃毛五月茶","features":"葉基部圓鈍或近心形側脈5-7對核果近圓球","family":"大戟科"},
+{"name":"黑面神","features":"葉互生乾後轉黑色，花小，蒴果，常見原生大戟科灌木","family":"大戟科"},
+{"name":"鼎湖血桐","features":"心型葉葉尖明顯有鋸齒，大戟科原生","family":"大戟科"},
+{"name":"刺柊","features":"葉基兩側各有1腺體 (廣東刺柊無)，常見海邊，小枝有時有刺","family":"大風子科"},
+{"name":"嘉賜樹","features":"葉排成二列葉底有透明腺點腺條中脈葉底凸側脈彎拱蒴果卵形熟橙紅，大風子科","family":"大風子科"},
+{"name":"大葉刺籬木","features":"葉互生有鋸齒，有刺，核果，原生","family":"大風子科"},
+{"name":"天料木","features":"葉紙質，明顯鋸齒，葉互生，白花，長條，樹皮光滑","family":"大風子科"},
+{"name":"廣東刺柊","features":"葉基無腺體，樹幹基部常有刺，生於林中","family":"大風子科"},
+{"name":"毛嘉賜樹","features":"葉柄和嫩葉葉片的下面均密被長柔毛，葉緣小鋸齒，果橙色，內紅色","family":"大風子科"},
+{"name":"長葉柞木","features":"小枝有刺葉革質邊緣鋸齒明顯兩面無毛側脈凸起漿果球紫黑有反捲宿萼，大風子科","family":"大風子科"},
+{"name":"十字架樹","features":"枝條十字型分枝，樹皮白，外來夾竹桃科","family":"夾竹桃科"},
+{"name":"海芒果","features":"全株有豐富乳汁+有毒，葉厚革質，核果像芒果成熟帶紅","family":"夾竹桃科"},
+{"name":"紅雞蛋花","features":"落葉小喬木枝粗肉質，紅/粉紅花有濃香，常見園林","family":"夾竹桃科"},
+{"name":"雞蛋花","features":"落葉小喬木枝粗肉質花白或粉紅有濃香常見園林，夾竹桃科","family":"夾竹桃科"},
+{"name":"黃雞蛋花","features":"落葉小喬木枝粗肉質，黃花有濃香，常見園林","family":"夾竹桃科"},
+{"name":"栓葉安息香","features":"新葉有一層粉可以用手抹掉。有這種可抹出成粉狀的葉子不太多，有華南青岡、雷公青岡、醉香含笑","family":"安息香科"},
+{"name":"肉實樹","features":"葉長型,似楠，有板根，樹皮似龍眼，花黃白色，果白轉紅色","family":"山欖科"},
+{"name":"金葉樹","features":"葉似土沉香，側脈近90度角上升","family":"山欖科"},
+{"name":"香欖","features":"互生葉，葉片紋里像海南蒲桃，中脈明顯，大葉，樹身縱裂紋","family":"山欖科"},
+{"name":"黃牛奶樹","features":"葉革質，葉有鋸齒 倒卵狀橢圓，穗狀花序 白花，似木荷","family":"山欖科"},
+{"name":"光葉山礬","features":"葉緣有齒，白花，嫩枝、芽、幼葉下面均被黃褐色柔毛，老枝黑褐色，漸變無毛。","family":"山礬科"},
+{"name":"厚葉山礬","features":"革質(挺身又硬)的葉片，葉緣看上去近全緣，不過細心點看會發現通常都帶些疏齒。中脈凸起 綠冬青: 葉面中脈凹下 厚葉山礬: 葉面中脈凸上","family":"山礬科"},
+{"name":"羊舌樹","features":"葉面中脈下陷葉底凸起側脈弧狀上彎平行小脈葉底明顯葉柄上面有淺槽白花總狀耀目，山礬科","family":"山礬科"},
+{"name":"香港四照花","features":"葉對生，頭狀花序有白色總苞片似花，核果，原生山茱萸科","family":"山茱萸科"},
+{"name":"厚皮香","features":"葉通常聚生枝端假輪生葉面深綠光澤葉底淺綠乾後淡紅褐，山茶科","family":"山茶科"},
+{"name":"大苞山茶","features":"葉厚革質，花大白有香，蒴果，香港特有/稀有山茶科","family":"山茶科"},
+{"name":"大頭茶","features":"葉互生厚革質，白花大，蒴果，原生常見","family":"山茶科"},
+{"name":"尖萼厚皮香","features":"葉底沒有明顯的葉脈，葉面深綠，葉底淺，假輪生","family":"山茶科"},
+{"name":"山茶","features":"小葉，革質，小鋸齒，樹身光滑，粉紅色花","family":"山茶科"},
+{"name":"木荷","features":"葉面乾後發亮兩面無毛側脈明顯，白花總狀枝頂葉腋，蒴果近球","family":"山茶科"},
+{"name":"石筆木","features":"葉革質兩面網脈明顯，蒴果球形由下部向上開裂，常見原生山茶科","family":"山茶科"},
+{"name":"紅淡比","features":"葉聚生枝端假輪生，葉面深綠光澤葉底淺綠乾後淡紅褐，萼片卵圓頂端圓","family":"山茶科"},
+{"name":"紅皮糙果茶","features":"樹皮光滑深灰成塊狀剝脫葉厚革質側脈兩面不明顯白花枝頂葉腋，山茶科","family":"山茶科"},
+{"name":"細齒葉柃","features":"小葉,革質，枝有棱，密鋸齒","family":"山茶科"},
+{"name":"黃瑞木","features":"白花 (似杜英花)，果圓球形，互生，小葉","family":"山茶科"},
+{"name":"小果山龍眼","features":"葉長，嫩葉有齒，老葉沒有，果黑色","family":"山龍眼科"},
+{"name":"紅花銀樺","features":"一回羽狀複葉，紅花穗狀，葉背有毛，常見園林","family":"山龍眼科"},
+{"name":"銀樺","features":"一回羽狀複葉，葉背銀白有毛，橙黃花穗狀，常見園林","family":"山龍眼科"},
+{"name":"珊瑚樹","features":"核果紅色常見郊野公園植林，忍冬科","family":"忍冬科"},
+{"name":"繡球樹","features":"大葉，偶數羽狀複葉 5-14對，葉基不對稱，樹幹不平滑，粒狀樹皮似易脫落","family":"忍冬科"},
+{"name":"小盤木","features":"葉互生，花小，核果，原生攀打科","family":"攀打科"},
+{"name":"木棉","features":"掌狀複葉，樹幹直有刺瘤，紅花先葉開，蒴果有棉絮","family":"木棉科"},
+{"name":"絲木棉","features":"掌狀複葉，樹幹有刺，粉紅花大先葉開，蒴果有棉絮，常見園林","family":"木棉科"},
+{"name":"美人樹","features":"掌狀複葉，樹幹有刺，粉紅花大，蒴果有棉絮 (同絲木棉)","family":"木棉科"},
+{"name":"女貞","features":"葉對生，葉柄 坑溝，山指甲同科","family":"木犀科"},
+{"name":"牛失果","features":"單葉對生，倒披針型，葉柄 基部膨大","family":"木犀科"},
+{"name":"牛矢果","features":"葉大，葉全緣或上半緣密齒，單葉對生，花白色小枝條生","family":"木犀科"},
+{"name":"苦櫪木","features":"對生,一回奇數羽狀覆葉，淺鋸齒,中部或以下近全緣 幹皮孔點狀凸起，翅果長匙形，紅色至","family":"木犀科"},
+{"name":"含笑","features":"葉革質，花有濃香蕉味，常見園林木蘭科","family":"木蘭科"},
+{"name":"深山含笑","features":"葉柄長，樹皮淺灰色或灰褐色，長圓狀橢圓形，革質","family":"木蘭科"},
+{"name":"白蘭","features":"葉互生，花白有濃香，常綠，常見園林/行道","family":"木蘭科"},
+{"name":"荷花玉蘭","features":"葉大厚革質，花大白似荷，有濃香，常見園林","family":"木蘭科"},
+{"name":"醉香含笑","features":"披金色絨毛，葉革質，倒卵形、橢圓狀","family":"木蘭科"},
+{"name":"香港木蘭","features":"葉面深綠有光澤葉底淡，側脈8-12條近緣開叉環結，葉柄托葉痕幾達頂端","family":"木蘭科"},
+{"name":"黃蘭","features":"葉互生，花黃有濃香，常綠，常見園林","family":"木蘭科"},
+{"name":"木麻黃","features":"枝細長下垂似松針 (實際是小枝)，葉退化成鱗片，樹皮縱裂，果球狀，海邊/行道常見","family":"木麻黃科"},
+{"name":"杉木","features":"葉螺旋狀排列線形，球果，常見栽培杉科","family":"杉科"},
+{"name":"落羽杉","features":"有呼吸根，葉互生，(水杉，葉對生","family":"杉科"},
+{"name":"中華杜英","features":"一年四季樹冠有稀疏紅葉，葉底有細小黑腺點，側脈4-6對，葉柄1.5-2cm","family":"杜英科"},
+{"name":"尖葉杜英","features":"單葉互生，葉先端尖，一年有紅葉，果橢圓，常見園林","family":"杜英科"},
+{"name":"山杜英","features":"葉底無黑腺點葉較大側脈7-10對葉柄長1cm葉基常下延果較大，杜英科","family":"杜英科"},
+{"name":"杜英","features":"葉底無黑腺點葉較大側脈7-10對葉柄長2cm葉基不下延果較小，杜英科","family":"杜英科"},
+{"name":"水石榕","features":"單葉互生，葉狹長，一年有紅葉，花白下垂，常見園林","family":"杜英科"},
+{"name":"猴歡喜","features":"葉柄頭尾腫脹，似假蘋婆，果紅色","family":"杜英科"},
+{"name":"吊鐘","features":"落葉灌木/小喬木，花鐘形粉紅下垂，常見原生杜鵑花科","family":"杜鵑花科"},
+{"name":"小葉烏飯樹","features":"小葉，革質，邊緣具疏細鋸齒，白花，枝紅色，互生","family":"杜鵑花科"},
+{"name":"毛葉杜鵑","features":"葉有毛，白或粉花，原生杜鵑花科","family":"杜鵑花科"},
+{"name":"華麗杜鵑","features":"葉互生，花粉紅，原生杜鵑花科","family":"杜鵑花科"},
+{"name":"香港杜鵑","features":"葉互生，花白/粉，原生杜鵑花科","family":"杜鵑花科"},
+{"name":"油杉","features":"針葉線形螺旋狀排列，球果直立，原生稀有松科","family":"松科"},
+{"name":"濕地松","features":"針葉2-3針一束剛硬，樹皮灰褐/暗紅褐鱗狀塊片剝落 (對比馬尾松葉細柔常2針)","family":"松科"},
+{"name":"馬尾松","features":"針葉常2針一束較細柔微扭曲，樹皮紅褐不規則鱗狀塊片","family":"松科"},
+{"name":"側柏","features":"鱗葉枝扁平排成一平面常見園林，柏科","family":"柏科"},
+{"name":"圓柏","features":"鱗葉或刺葉，枝密生，果球果漿質，常見園林","family":"柏科"},
+{"name":"龍柏","features":"鱗葉枝扭轉向上，樹形圓柱，常見園林","family":"柏科"},
+{"name":"柿","features":"葉大橢圓，果大橙紅可食，常見栽培柿科","family":"柿科"},
+{"name":"烏柿","features":"烏柿整體葉的排序整齊，有少少似羽狀葉（它不是羽狀葉，果紅色，葉啞色","family":"柿科"},
+{"name":"羅浮柿","features":"小葉，白花枝生，果實圓紅色，樹皮剝落，葉底有黑點","family":"柿科"},
+{"name":"串錢柳","features":"葉互生狹長紅花穗狀下垂，桃金娘科","family":"桃金娘科"},
+{"name":"大葉桉","features":"葉互生較闊傘形花序樹皮粗糙，桃金娘科","family":"桃金娘科"},
+{"name":"山蒲桃","features":"嫩枝乾後灰白，葉兩面有細小腺點，側脈與中脈成45°，果近球成熟黑","family":"桃金娘科"},
+{"name":"崗柃","features":"中脈明顯側脈極多不明顯連成邊緣脈漿果扁球具鈍5棱成熟黑，桃金娘科","family":"桃金娘科"},
+{"name":"崗稔","features":"葉對生，花紫紅，漿果，常見原生灌木/小喬木","family":"桃金娘科"},
+{"name":"檸檬桉","features":"葉有強烈檸檬香搓葉樹皮光滑灰白常剝落，桃金娘科","family":"桃金娘科"},
+{"name":"水翁","features":"葉兩面多透明腺點側脈與中脈成45-60°網脈明顯漿果初紅成熟紫黑，桃金娘科","family":"桃金娘科"},
+{"name":"白千層","features":"樹皮灰白厚鬆軟呈薄層狀剝落 (遠距離可辨)，基出脈3-7條+多油腺點，香氣濃郁","family":"桃金娘科"},
+{"name":"紅千層","features":"葉互生狹長紅花穗狀似瓶刷，桃金娘科","family":"桃金娘科"},
+{"name":"紅果仔","features":"红果仔漿果，球形， 似小南瓜 ，熟時紅色，樹皮光，對生，短葉柄，紅葉","family":"桃金娘科"},
+{"name":"紅膠木","features":"葉互生狹長，樹皮紅褐片狀剝落，花白，常見行道","family":"桃金娘科"},
+{"name":"紅鱗蒲桃","features":"嫩枝圓形紅褐樹皮褐常有縱裂葉面多數細小下陷腺點側脈成60°不明顯，桃金娘科","family":"桃金娘科"},
+{"name":"細葉桉","features":"葉互生狹長，傘形花序，樹皮粗糙","family":"桃金娘科"},
+{"name":"蒲桃","features":"葉面多透明細小腺點側脈成45°近緣結邊脈，側脈葉底明顯突起","family":"桃金娘科"},
+{"name":"三角榕","features":"葉三角形或卵狀三角形基部寬闊，榕果無柄成對，常見桑科","family":"桑科"},
+{"name":"九丁樹","features":"葉底散生細小乳凸瘤點，側脈葉底凸起+脈腋有腺體，葉緣微反捲，榕果葉腋生基部縮成柄","family":"桑科"},
+{"name":"印度橡樹","features":"葉大厚革質有光澤橢圓，全株有乳汁，氣根發達，常見園林/室內","family":"桑科"},
+{"name":"垂葉榕","features":"枝葉下垂，葉橢圓先端尖有光澤，常見園林/室內，氣根少","family":"桑科"},
+{"name":"大葉榕","features":"葉大心形/卵形，葉基有1對腺點，氣根少，榕果較大","family":"桑科"},
+{"name":"對葉榕","features":"葉通常對生被粗糙毛榕果著生樹幹或側生嫩枝陀螺形成熟黃，桑科","family":"桑科"},
+{"name":"山榕","features":"葉面墨綠光滑葉底淡榕果葉腋生幼時球綠成熟梨形紫紅有淡斑，桑科","family":"桑科"},
+{"name":"斜葉榕","features":"葉兩側極不相等變異大，榕果成熟橙色，原生桑科","family":"桑科"},
+{"name":"構樹","features":"葉互生卵形常3-5裂葉面粗糙葉底密毛，聚花果球形橙紅，樹皮纖維可造紙","family":"桑科"},
+{"name":"水同木","features":"葉底被微黃色小凸體，樹皮黑褐枝粗糙，榕果簇生老幹瘤狀枝，成熟桔紅","family":"桑科"},
+{"name":"火山榕","features":"葉大厚革質，榕果，原生桑科","family":"桑科"},
+{"name":"琴葉榕","features":"葉琴形中間收窄，常見園林桑科","family":"桑科"},
+{"name":"筆管榕","features":"葉披針形似筆管，全株有乳汁，氣根較少，榕果簇生","family":"桑科"},
+{"name":"粗葉榕","features":"葉被粗糙毛，榕果，原生桑科","family":"桑科"},
+{"name":"細葉榕","features":"氣根發達常成石牆樹，葉小橢圓全緣有光澤，榕果無柄成對，常見市區","family":"桑科"},
+{"name":"聚果榕","features":"葉互生，榕果簇生於樹幹或大枝，常見園林","family":"桑科"},
+{"name":"花葉垂葉榕","features":"垂葉榕變種，葉有黃白斑，常見園林","family":"桑科"},
+{"name":"菠蘿蜜","features":"葉互生橢圓全緣，果巨大聚花果生於樹幹，常見園林/村邊","family":"桑科"},
+{"name":"薜荔","features":"攀緣藤本，葉二型，榕果，常見原生","family":"桑科"},
+{"name":"雅榕","features":"葉兩面光滑乾後灰綠球形榕果成對或3-4簇生葉腋無總梗，桑科","family":"桑科"},
+{"name":"青果榕","features":"葉通常對生被粗糙毛榕果著生樹幹或側生嫩枝陀螺形成熟黃，桑科","family":"桑科"},
+{"name":"青果榕(大果)","features":"有時具板根，榕果生樹幹或無葉枝較大頂部下陷基部縮成短柄","family":"桑科"},
+{"name":"青果榕大果","features":"有時具板根，榕果生於樹幹或無葉枝上近球形較大頂部下陷基部收縮成短柄成熟綠至黃","family":"桑科"},
+{"name":"高山榕","features":"葉大厚革質，托葉明顯，氣根少，常見園林","family":"桑科"},
+{"name":"黃榕","features":"細葉榕變種，葉黃綠，常見園林","family":"桑科"},
+{"name":"假蘋婆","features":"葉柄兩端膨大有葉枕，側脈兩面凸出網脈明顯，膏葵果鮮紅如傘懸枝，內黑種子","family":"梧桐科"},
+{"name":"梧桐","features":"掌狀複葉，葉柄長，幼樹皮綠色，老樹灰綠色","family":"梧桐科"},
+{"name":"梭羅樹","features":"葉互生，花白，蒴果，原生梧桐科","family":"梧桐科"},
+{"name":"槭葉蘋婆","features":"葉掌狀3-5裂似槭，落葉前轉紅，紅花先葉開，果蓇葖","family":"梧桐科"},
+{"name":"澳洲蘋婆","features":"掌狀複葉葉底淺色，花，外來梧桐科","family":"梧桐科"},
+{"name":"翻白葉樹","features":"幼樹葉掌狀3-5裂葉底密星狀毛成年葉不裂葉底密短毛蒴果木質被黃褐絨毛，梧桐科","family":"梧桐科"},
+{"name":"蘋婆","features":"掌狀複葉，小葉5-9，果紅色開裂露出黑色種子","family":"梧桐科"},
+{"name":"銀葉樹","features":"常有巨大板根，葉底密被銀白色鱗秕 (極明顯)，果木質背部龍骨狀凸起","family":"梧桐科"},
+{"name":"假檳榔","features":"單幹高大，葉羽狀下垂，樹幹有明顯環紋葉痕，常見行道/園林","family":"棕櫚科"},
+{"name":"散尾葵","features":"叢生，莖黃綠有環紋，葉羽狀，常見園林/室內","family":"棕櫚科"},
+{"name":"棍棒椰子","features":"樹幹只有橫紋無直紋，羽狀複葉，棕櫚科","family":"棕櫚科"},
+{"name":"王棕","features":"單幹高大光滑灰白，葉羽狀較挺直3D感，常見行道","family":"棕櫚科"},
+{"name":"短穗魚尾葵","features":"葉二回羽狀小葉似魚尾，叢生，常見園林","family":"棕櫚科"},
+{"name":"董棕","features":"葉似魚尾葵整齊平排，大型棕櫚，棕櫚科","family":"棕櫚科"},
+{"name":"蒲葵","features":"葉大扇形，葉柄有齒，常見園林/行道","family":"棕櫚科"},
+{"name":"酒瓶椰子","features":"樹幹中部膨大似酒瓶，羽狀複葉，常見園林棕櫚科","family":"棕櫚科"},
+{"name":"銀海棗","features":"羽狀複葉，樹幹有殘留葉基，常見園林","family":"棕櫚科"},
+{"name":"魚尾葵","features":"葉二回羽狀，小葉似魚尾，常見園林","family":"棕櫚科"},
+{"name":"楊梅","features":"葉常密集小枝上端核果球狀表面乳頭狀凸起成熟深紅或紫紅，楊梅科","family":"楊梅科"},
+{"name":"桃花心木","features":"樹枝片狀，偶數羽狀，葉基歪","family":"楝科"},
+{"name":"苦楝","features":"二至三回羽狀複葉，紫花，果黃圓","family":"楝科"},
+{"name":"非洲楝","features":"偶數羽狀複葉小葉對生，白花，果圓","family":"楝科"},
+{"name":"香椿","features":"偶數羽狀複葉互生，小葉互或小葉生","family":"楝科"},
+{"name":"麻楝","features":"偶數羽狀複葉小葉對生，白花，果長橢圓","family":"楝科"},
+{"name":"假玉桂","features":"葉近全緣中部以上淺鈍齒，葉基三出脈似樟故名樟葉朴，小枝幼時金褐短毛","family":"榆科"},
+{"name":"光葉山黃麻","features":"葉乾時兩面同為灰褐至棕色面極粗糙基部膨大有硬毛底只被稀疏或密直立短絨毛有時稀疏混生串珠毛葉基三出脈","family":"榆科"},
+{"name":"山黃麻","features":"葉乾時兩面異色葉底灰白密絨毛，葉基三出脈，葉面粗糙有皺","family":"榆科"},
+{"name":"朴樹","features":"單葉互生，葉基偏斜 (不等側)，葉緣有鋸齒，葉背脈上有毛，果圓黑熟，樹皮平滑灰白","family":"榆科"},
+{"name":"榔榆","features":"樹皮片狀剝落，小葉有鋸齒，榆科","family":"榆科"},
+{"name":"樟葉朴","features":"葉近全緣中部以上淺鈍齒，葉基三出脈似樟，小枝幼時金褐短毛","family":"榆科"},
+{"name":"滇糙葉樹","features":"單葉互生，葉尖特出，上半部有鋸齒，有紅葉，果黃色，葉面有光澤，葉底淡綠色，有板根","family":"榆科"},
+{"name":"糙葉樹","features":"常具高大板根葉兩面光滑無毛面有光澤底淡綠側脈兩面明顯托葉披針形核果卵狀熟時紅棕","family":"榆科"},
+{"name":"紫彈朴","features":"葉頂端比朴樹較尖長果柄比葉柄長一倍核果近球黃至桔紅，榆科","family":"榆科"},
+{"name":"三角槭","features":"葉對生全緣或淺裂，翅果，原生槭樹科","family":"槭樹科"},
+{"name":"嶺南槭","features":"葉對生掌狀裂似楓香但對生，翅果，原生槭樹科","family":"槭樹科"},
+{"name":"濱海槭","features":"單葉對生全緣，葉背常蒼白，翅果小堅果特別凸起、翅開成銳角","family":"槭樹科"},
+{"name":"厚殼桂","features":"離基三出脈，中脈葉面凹陷葉底凸起，老枝具棱角+疏布皮孔，果有縱棱","family":"樟科"},
+{"name":"圓葉新木薑子","features":"樹皮常有褐色斑塊，小枝灰褐纖細無毛，葉革質無毛羽狀脈，傘形花序常三個簇生葉腋花小近無梗，果球熟時灰藍黑","family":"樟科"},
+{"name":"山蒼樹","features":"落葉小喬木葉有豆豉及薑氣味，傘形花序單生或簇生花奶白細小而多，球形果實成熟黑色","family":"樟科"},
+{"name":"山蒼樹, 木薑子","features":"葉有明顯豆豉+薑氣味 (搓葉)，嫩葉常帶紅，傘形花序，果熟黑","family":"樟科"},
+{"name":"樟","features":"離基三出脈，全株樟腦氣味，側脈脈腋葉面隆起、葉底有腺窩常被柔毛 (關鍵區分)，樹皮不規則縱裂","family":"樟科"},
+{"name":"浙江潤楠","features":"頂芽球至卵形新枝萌發呈竹笋形，葉如鐮刀常集生小枝頂側脈12-17對，果球黑色","family":"樟科"},
+{"name":"潺槁","features":"葉革質羽狀脈幼時兩面有毛，開花時淡黃花聚生枝頂十分矚目","family":"樟科"},
+{"name":"潺槁樹","features":"葉革質羽狀脈，幼時兩面有毛，開花時淡黃花聚生枝頂十分矚目，果球形","family":"樟科"},
+{"name":"烏藥","features":"三出脈，幼枝密被金黃絹毛，葉面綠葉底蒼白，中脈+第一對側脈葉面凹下葉底凸","family":"樟科"},
+{"name":"短序潤楠","features":"樹枝的排列有種一層層的感覺，芽鱗為樟科的常見特徵，浙江潤楠:葉柄纖細，長8-15毫米 短序潤楠:葉柄長3-5mm或更短(葉寬2cm) 花期6，7 月，浙江花期二月","family":"樟科"},
+{"name":"粗脈桂","features":"離基三出脈，葉硬革質葉底微紅，脈葉面稍凹葉底明顯凸，枝具棱角","family":"樟科"},
+{"name":"紅楠","features":"葉常聚生小枝頂，樹冠層層如羅傘，中脈葉面凹葉底凸，果球形","family":"樟科"},
+{"name":"絨毛潤楠","features":"枝芽葉下花序密被鏽色絨毛，葉面有光澤中脈凹下葉底凸","family":"樟科"},
+{"name":"華潤楠","features":"葉底有白粉，羽狀脈或離基三出脈，中脈側脈兩面突起","family":"樟科"},
+{"name":"豺皮樟","features":"小葉，革質，同短序潤楠的葉好相似，但短序潤楠枝沒毛，豺皮樟枝有毛 .小果","family":"樟科"},
+{"name":"陰香","features":"離基三出脈，全株樟腦氣味，葉形較樟狹長，葉面光亮葉底晦暗，圓錐花序比葉短","family":"樟科"},
+{"name":"香港潤楠","features":"芽細小葉革質中脈葉面凹下葉底凸側脈不明顯約8條，圓錐花序頂生較葉短花白果球形","family":"樟科"},
+{"name":"香葉樹","features":"果紅色，葉革質，葉面深葉底淺，樹皮具紅褐色皮孔，葉背羽狀脈相當明顯-4-6對。","family":"樟科"},
+{"name":"黃樟","features":"羽狀脈 (非三出)，全株樟腦氣味，葉底粉綠，側脈脈腋葉底腺窩、葉面泡狀隆起","family":"樟科"},
+{"name":"赤楊, 水柯子","features":"葉大，紙質，啞色，葉邊有齒，果矩圓形，花條狀，底葉脈明顯","family":"樺木科"},
+{"name":"烏欖","features":"奇數羽狀複葉小葉對生葉背光滑果黑紫，橄欖科","family":"橄欖科"},
+{"name":"白欖","features":"奇數羽狀複葉，小葉對生，黃棕色絨毛 烏欖--小葉葉背光滑 白欖--小葉葉背粗糙","family":"橄欖科"},
+{"name":"鳥欖","features":"奇數羽狀複葉 烏欖--小葉葉背光滑 白欖--小葉葉背粗糙 葉柄屈","family":"橄欖科"},
+{"name":"厚斗柯","features":"葉互生，殼斗厚，殼斗科原生","family":"殼斗科"},
+{"name":"小葉青岡","features":"葉小，革質，葉緣中部以上有細鋸齒，葉柄2cm 華南青岡: 堅果較大及被微柔毛． 小葉青岡: 堅果細好多及沒被微柔毛． 樹皮光滑","family":"殼斗科"},
+{"name":"油葉柯","features":"葉互生有光澤，殼斗，殼斗科原生","family":"殼斗科"},
+{"name":"煙斗柯","features":"葉革質，葉聚生於枝頂，中脈下面凸起，葉柄長，葉中間lup","family":"殼斗科"},
+{"name":"竹葉青岡","features":"葉窄長像竹葉，殼斗，原生殼斗科","family":"殼斗科"},
+{"name":"羅浮錐","features":"單葉互生，革質，葉底白色，近項部有鋸齒，果真不不規則瓣裂，底部中脈明顯，葉柄腫","family":"殼斗科"},
+{"name":"華南青岡","features":"葉背粉白側脈9-14條殼斗杯形，殼斗科","family":"殼斗科"},
+{"name":"裂斗錐栗","features":"葉互生，殼斗裂開，原生常見植林殼斗科","family":"殼斗科"},
+{"name":"水東哥","features":"葉兩面中側脈有鑽狀刺毛觸感如粗砂紙葉形似水同木但有刺毛，水東哥科","family":"水東哥科"},
+{"name":"山香圓","features":"葉對生，奇數羽狀複葉 5 – 7，鋸齒，尖端尖","family":"清風藤科"},
+{"name":"筆羅子","features":"大葉，革質，葉背銹色柔毛，底部葉脈明顯","family":"清風藤科"},
+{"name":"人面子","features":"奇數複葉，小葉互生，小葉片長圓狀、較短，果期大約7-8月","family":"漆樹科"},
+{"name":"南酸棗","features":"果核頂端具5小孔 (四眼仔)，奇數羽狀複葉，樹皮片狀剝落","family":"漆樹科"},
+{"name":"白背漆","features":"羽狀複葉，葉柄短，樹幹塊狀","family":"漆樹科"},
+{"name":"白背鹽膚木","features":"奇數羽狀複葉，4-8對,葉略背捲，短葉柄,葉柄偏紅","family":"漆樹科"},
+{"name":"鹽膚木","features":"奇數羽狀複葉葉軸有狹窄綠色翅，果，原生漆樹科","family":"漆樹科"},
+{"name":"黃連木","features":"奇數羽狀複葉互生，漆樹科，鱗片狀剝落","family":"漆樹科"},
+{"name":"欒樹","features":"二回羽狀複葉黃花果囊狀三棱，無患子科","family":"無患子科"},
+{"name":"無患子","features":"偶數複葉，小葉互生，小葉片鐮狀、較長，果期較人面子晚一點; 葉基歪","family":"無患子科"},
+{"name":"荔枝","features":"偶數羽狀複葉，果外殼有瘤狀突起假種皮白，常見栽培無患子科","family":"無患子科"},
+{"name":"複羽葉欒樹","features":"二回羽狀複葉黃花果囊狀三棱較大，無患子科","family":"無患子科"},
+{"name":"龍眼","features":"偶數羽狀複葉，果光滑黃褐假種皮白，常見栽培無患子科","family":"無患子科"},
+{"name":"白花泡桐","features":"大葉，似黃槿血桐葉，長葉柄，2月開白紫花，樹皮縱裂","family":"玄參科"},
+{"name":"土沉香","features":"側脈非常細密 (似榕但更密)，果實掛樹上如項鏈垂飾","family":"瑞香科"},
+{"name":"依蘭","features":"葉似水黃皮單葉，花黃綠濃香，外來番荔枝科","family":"番荔枝科"},
+{"name":"假鷹爪","features":"花瓣形似鷹爪，故得此名。 而鷹爪花，其枝條上具有真正的鉤，可與假鷹爪而區分。假鷹爪花瓣比鷹爪花薄，果實串狀","family":"番荔枝科"},
+{"name":"刺果紫玉盤","features":"藤本，果有刺，番荔枝科原生","family":"番荔枝科"},
+{"name":"番荔枝","features":"葉背白綠色，底黃脈明顯 葉薄紙質","family":"番荔枝科"},
+{"name":"香港鷹爪花","features":"藤本/灌木，花黃香，原生","family":"番荔枝科"},
+{"name":"鈍葉魚木","features":"三出複葉，果實轉紅色，白花菜科","family":"白花菜科"},
+{"name":"魚木","features":"三出複葉，小葉全緣，花白/淡黃有臭味，果長圓形，常見行道","family":"白花菜科"},
+{"name":"粘木","features":"葉紙質平滑葉柄有狹邊常呈褐橫紋二歧聚傘花序近枝頂白花雄蕊伸出，粘木科","family":"粘木科"},
+{"name":"胭脂樹，紅木","features":"三出脈，大葉，花白色，果紅色","family":"紅木科"},
+{"name":"竹節樹","features":"葉對生厚革質，枝有明顯節環似竹節，漿果，原生海邊/低地紅樹科","family":"紅樹科"},
+{"name":"基及樹","features":"葉小互生，白花，常見園林/盆栽紫草科","family":"紫草科"},
+{"name":"破布木","features":"花冠白與花萼略等長核果近球黃或帶紅中果皮多膠質花萼宿存，紫草科","family":"紫草科"},
+{"name":"長花厚殼樹","features":"樹皮深灰至暗褐片狀剝落花冠白筒狀鐘形核果淡黃或紅，紫草科","family":"紫草科"},
+{"name":"千張紙","features":"大型奇數2-3回羽狀複葉蒴果長形木質常懸垂樹梢2瓣開裂種子有薄翅故名千張紙","family":"紫葳科"},
+{"name":"吊瓜樹","features":"一回奇數複葉；葉對生或三葉輪生，葉似非洲楝，黃皮","family":"紫葳科"},
+{"name":"木蝴蝶","features":"奇數羽狀複葉對生，果翅薄如紙，故有千張紙之稱。","family":"紫葳科"},
+{"name":"火焰木","features":"一回羽狀複葉橙紅花大蒴果長常見園林，紫葳科","family":"紫葳科"},
+{"name":"煙火樹","features":"葉底紅色，花紫白，外來園林紫葳科","family":"紫葳科"},
+{"name":"紅花風鈴木","features":"掌狀複葉，粉紅花大先葉開，常見行道紫葳科","family":"紫葳科"},
+{"name":"紫花風鈴木","features":"掌狀複葉，紫花大先葉開，常見行道/園林","family":"紫葳科"},
+{"name":"菜豆樹","features":"一回羽狀複葉，白花，長圓柱果","family":"紫葳科"},
+{"name":"藍花楹","features":"二回羽狀複葉藍紫花羽片細密常見園林，紫葳科","family":"紫葳科"},
+{"name":"貓尾木","features":"大葉，奇數一回羽狀複葉,對生，短葉柄 小葉6-7對 樹皮較光滑，葉面綠，葉底偏黃，枝有坑","family":"紫葳科"},
+{"name":"黃花風鈴木","features":"掌狀複葉黃花大樹皮縱裂常見行道，紫葳科","family":"紫葳科"},
+{"name":"密花樹","features":"葉面中脈下凹側脈不甚明顯葉底中脈隆起果球形冠以宿存花柱基部，紫金牛科","family":"紫金牛科"},
+{"name":"山血丹 (小羅傘)","features":"果紅色，葉邊緣有腺體，葉長，革質","family":"紫金牛科"},
+{"name":"朱砂根","features":"葉互生，花白，核果紅，常見原生","family":"紫金牛科"},
+{"name":"羅傘樹","features":"葉聚生枝頂如傘，原生紫金牛科","family":"紫金牛科"},
+{"name":"竹柏","features":"葉對生厚革質有光澤，似竹葉但較寬，常見園林","family":"羅漢松科"},
+{"name":"羅漢松","features":"葉條形螺旋狀排列常見園林，羅漢松科","family":"羅漢松科"},
+{"name":"白皮黃杞","features":"小葉1-2對，枝條蒼白+有鏽褐腺體，側脈5-7對 (對比黃杞小葉多、側脈多、枝暗褐)","family":"胡桃科"},
+{"name":"黃杞","features":"小葉3-5對，枝條暗褐，側脈10-13對，三裂苞片較白皮黃杞大","family":"胡桃科"},
+{"name":"香港胡頹子","features":"葉橢圓或扇形葉底密被銀白鱗片，果橢圓紅色，原生胡頹子科","family":"胡頹子科"},
+{"name":"三椏苦","features":"葉花果都有肉眼可見油點香氣似柑橘葉葉片味苦，芸香科","family":"芸香科"},
+{"name":"山油柑","features":"葉有香氣，果，原生芸香科","family":"芸香科"},
+{"name":"山黃皮","features":"葉有香氣，果，原生芸香科","family":"芸香科"},
+{"name":"椿葉花椒","features":"羽狀複葉，枝幹有刺，全株有刺，葉長型，形似木棉樹，葉片則像香樁","family":"芸香科"},
+{"name":"楝葉吳茱萸","features":"奇數羽狀複葉對生，小葉對，樹皮布皮孔，此樹木常被蛀心蟲蛀食，樹幹出現多處的流膠現象，","family":"芸香科"},
+{"name":"降真香","features":"鮮葉擠碎有柑橘香氣果淡黃近球略有棱，芸香科","family":"芸香科"},
+{"name":"黃皮","features":"奇數羽狀複葉，果黃有毛，有特殊香氣 (搓葉)","family":"芸香科"},
+{"name":"福氏臭椿","features":"奇數羽狀複葉，小葉基部有腺齒，全株有臭味 (搓葉)，原生","family":"苦木科"},
+{"name":"臭椿","features":"奇數羽狀複葉，小葉基部有腺齒，全株有臭味 (搓葉明顯)","family":"苦木科"},
+{"name":"苦樹","features":"全株有苦味落葉後樹皮有明顯半圓或圓形葉痕，苦木科","family":"苦木科"},
+{"name":"水茄","features":"葉大，葉有齒. 星獎紋","family":"茄科"},
+{"name":"九節","features":"葉對生，花白，核果，常見原生茜草科灌木","family":"茜草科"},
+{"name":"假桂烏口樹","features":"葉對生，核果，茜草科原生","family":"茜草科"},
+{"name":"多毛茜草樹","features":"葉對生有毛，花小，核果，茜草科原生","family":"茜草科"},
+{"name":"烏檀","features":"葉對生，頭狀花序，原生茜草科","family":"茜草科"},
+{"name":"香港大沙葉","features":"葉大，花序，茜草科原生","family":"茜草科"},
+{"name":"魚骨木","features":"葉對稱生在枝兩邊排列像魚骨葉面光亮葉緣呈波浪狀小枝黑褐","family":"茜草科"},
+{"name":"山枇杷，香花枇杷","features":"葉革質，葉緣中間有鋸齒，中脈明顯，單葉互生,","family":"薔薇科"},
+{"name":"桃","features":"似山櫻葉柄有坑鋸齒，核果，薔薇科栽培","family":"薔薇科"},
+{"name":"梅","features":"葉鋸齒似朴樹，花先葉開白或粉，核果，常見栽培薔薇科","family":"薔薇科"},
+{"name":"石斑木","features":"葉互生有鋸齒，白花，核果藍黑，常見原生薔薇科","family":"薔薇科"},
+{"name":"腺葉桂櫻","features":"葉基有腺點，葉底有黑色小腺點,搓揉葉片後，有杏仁味，單葉互生，白色小花，葉尖明顯，葉脈不明顯，果圓型","family":"薔薇科"},
+{"name":"臀果木","features":"葉底被褐柔毛近葉基有2枚黑腺體，果實腎形似臀部，原生薔薇科","family":"薔薇科"},
+{"name":"豆梨","features":"似山櫻，白花，枝幹有刺，葉有鮮紅色，小葉，有鋸齒","family":"薔薇科"},
+{"name":"車輪梅","features":"小葉鋸齒，革質，白花，單葉互生,葉底葉脈明顯,","family":"薔薇科"},
+{"name":"銳齒石楠","features":"側脈12-17對葉底有黑色腺點，薔薇科","family":"薔薇科"},
+{"name":"鐘花櫻桃／山櫻花","features":"葉柄上方有腺點葉緣鋸齒，花鐘形，薔薇科","family":"薔薇科"},
+{"name":"閩粵石楠","features":"側脈5-8對葉底無黑腺點，花小白雄蕊多","family":"薔薇科"},
+{"name":"喜樹","features":"大葉，葉緣波浪,頭狀花序近球形","family":"藍果樹科"},
+{"name":"菲島福木","features":"葉對生厚革質，葉背有黃樹脂點，果黃，常見園林","family":"藤黃科"},
+{"name":"黃牙果","features":"葉對生，似竹節樹，枝邊型，黃花，似菲島福木，葉脈唔明顯,河邊,","family":"藤黃科"},
+{"name":"儀花","features":"偶數羽狀複葉，枝有坑，側脈細而密，紫白色花，莢果","family":"蘇木科"},
+{"name":"宮粉羊蹄甲","features":"葉二裂似羊蹄，葉柄頭尾腫脹，粉紅花有斑紋","family":"蘇木科"},
+{"name":"小果皂莢","features":"有刺，圓葉，二回羽狀複葉","family":"蘇木科"},
+{"name":"洋紫荊","features":"葉二裂似羊蹄，葉柄頭尾腫脹，紫紅花，不結果 (香港市花)","family":"蘇木科"},
+{"name":"無憂樹","features":"一回羽狀複葉，橙黃/橙紅花密集，常見園林蘇木科","family":"蘇木科"},
+{"name":"爪哇決明","features":"羽狀複葉，粉紅色花，葉脈不明顯，果實長條型，似豬腸豆，樹皮有皮孔，小葉對生","family":"蘇木科"},
+{"name":"白花羊蹄甲","features":"葉二裂似羊蹄，葉柄頭尾腫脹，白花","family":"蘇木科"},
+{"name":"紅花楹","features":"二回羽狀複葉，紅花，似鳳凰木但較細緻","family":"蘇木科"},
+{"name":"紅花羊蹄甲","features":"葉二裂似羊蹄，葉柄頭尾腫脹，紅花，僅3雄蕊","family":"蘇木科"},
+{"name":"羊蹄甲","features":"葉二裂似羊蹄，葉柄頭尾腫脹，白或粉紅花","family":"蘇木科"},
+{"name":"翅莢決明","features":"羽狀複葉小葉對生，莢果有翅，外來蘇木科","family":"蘇木科"},
+{"name":"臘腸樹","features":"偶數羽狀複葉，黃花下垂成串，長圓柱莢果似臘腸","family":"蘇木科"},
+{"name":"花旗木","features":"偶數羽狀複葉，粉紅花密集下垂如花雨，常見園林","family":"蘇木科"},
+{"name":"華南皂莢","features":"有刺，一回羽狀複葉，莢果，原生蘇木科","family":"蘇木科"},
+{"name":"酸豆","features":"小葉. 一回羽狀複葉互生，小葉對生，樹皮塊狀","family":"蘇木科"},
+{"name":"鐵刀木","features":"偶數羽狀複葉，黃花，莢果長扁平，木材堅硬，常見行道","family":"蘇木科"},
+{"name":"雙翼豆","features":"二回羽狀複葉，有刺，黃花，果有明顯雙翅","family":"蘇木科"},
+{"name":"鳳凰木","features":"二回偶數羽狀複葉小葉密集，鮮紅花，長帶形莢果，葉柄基部膨大","family":"蘇木科"},
+{"name":"黃槐","features":"偶數羽狀複葉小葉小，黃花，莢果圓柱，常見園林/行道","family":"蘇木科"},
+{"name":"黃花羊蹄甲","features":"葉二裂似羊蹄，葉柄頭尾腫脹，黃花，常見園林","family":"蘇木科"},
+{"name":"凹葉紅豆","features":"機身綠色，奇數羽狀複葉互生，小葉對","family":"蝶形花科"},
+{"name":"刺桐","features":"三出複葉，葉大，紅花，枝幹有刺","family":"蝶形花科"},
+{"name":"南嶺黃檀","features":"奇數羽狀葉，小葉互生，葉橢圓","family":"蝶形花科"},
+{"name":"水黃皮","features":"奇數羽狀複葉小葉對生，紫白花，果扁平","family":"蝶形花科"},
+{"name":"紫檀","features":"羽狀複葉小葉7-11莢果近圓扁平有翅，蝶形花科","family":"蝶形花科"},
+{"name":"茸莢紅豆","features":"有特徵的葉背，香港稀有及珍貴植物，小葉對，奇數羽狀複葉互生，葉背灰","family":"蝶形花科"},
+{"name":"象牙花","features":"三出複葉，白花，枝幹有刺","family":"蝶形花科"},
+{"name":"軟莢紅豆","features":"奇數羽狀複葉互生，小葉對生 2對，小白花，葉面綠，葉底偏黃，葉下垂","family":"蝶形花科"},
+{"name":"降香黃檀","features":"奇數羽狀複葉小葉互生，蝶形花科","family":"蝶形花科"},
+{"name":"雞冠刺桐","features":"三出複葉，紅花似雞冠，枝幹有刺","family":"蝶形花科"},
+{"name":"長葉衛矛","features":"葉對生，蒴果，原生衛矛科","family":"衛矛科"},
+{"name":"楊桃","features":"紫色星星花，奇數羽狀葉 ，互生","family":"酢漿草科"},
+{"name":"毛稔","features":"葉對生有毛，花紫，常見原生野牡丹科","family":"野牡丹科"},
+{"name":"谷木,藍花木","features":"對生葉，驟看像蒲桃屬，但葉背葉脈並不明顯，紫花","family":"野牡丹科"},
+{"name":"楓香","features":"掌狀3-5裂葉秋冬轉黃紅果球狀有刺葉互生對比槭葉對生，金縷梅科","family":"金縷梅科"},
+{"name":"紅花荷","features":"葉互生，花粉紅/紅，原生稀有，金縷梅科","family":"金縷梅科"},
+{"name":"細柄蕈樹","features":"葉較蕈樹小，側脈葉底略凸網脈不明顯，頭狀果序倒圓錐基底楔形","family":"金縷梅科"},
+{"name":"蕈樹","features":"大葉，革質，互生，小鋸齒，上面深綠色，下面淺綠色","family":"金縷梅科"},
+{"name":"黃心樹","features":"葉厚革質邊緣鈍鋸齒，中脈側脈葉底明顯凸起網脈明顯，頭狀果序近球","family":"金縷梅科"},
+{"name":"恆春黃槿","features":"葉卵狀心形先端長尾狀基部心形海邊，錦葵科","family":"錦葵科"},
+{"name":"黃槿","features":"葉心形全緣或淺裂，葉柄長，黃花，海邊/市區常見，有時有板根","family":"錦葵科"},
+{"name":"假菠蘿","features":"葉簇生枝頂緊密螺旋狀排列條形有粗壯鋸刺聚花果像菠蘿","family":"露兜樹科"},
+{"name":"露兜樹","features":"葉簇生枝頂緊密螺旋狀排列條形有粗壯鋸刺枝幹常左右扭曲聚花果像菠蘿，露兜樹科","family":"露兜樹科"},
+{"name":"山牡荊","features":"小枝四棱葉中脈被微柔毛葉面常有灰白小窩點葉底金黃腺點，馬鞭草科","family":"馬鞭草科"},
+{"name":"柚木","features":"葉特大對生粗糙有毛，花白圓錐花序，核果，外來常見行道馬鞭草科","family":"馬鞭草科"},
+{"name":"石梓","features":"單葉對生，葉柄長2-5.5厘米，花紅橙色，果聚生枝頂，葉卵形，有d似心型葉,葉脈三條明顯","family":"馬鞭草科"},
+{"name":"雲南石梓","features":"大葉，基部有腺點,， 主脈明顯，大黃花，樹皮有皮孔，對比:白花泡桐冇腺體，嫩葉多角","family":"馬鞭草科"},
+{"name":"嶺南酸棗","features":"奇數羽狀複葉，似麻楝，果紅色","family":"鼠李科"},
+{"name":"棗","features":"枝幹有刺，葉基生三出脈，核果，鼠李科","family":"鼠李科"},
+{"name":"馬甲子","features":"樹枝，樹幹有刺，花細，黃色，葉三出脈","family":"鼠李科"},
+{"name":"虎尾蘭","features":"葉劍形厚實，常見園林 (非喬木但常見)","family":"龍舌蘭科"}
+];
+
+    // 特徵分組（合併細微特徵 + 擴充選項）
+    const GROUPS = [
+      { title: "葉序", items: ["對生", "互生", "輪生", "假輪生", "小葉對生", "小葉互生"] },
+      { title: "葉型", items: ["單葉", "複葉", "羽狀", "奇數羽狀", "偶數羽狀", "一回羽狀", "二回羽狀", "三回羽狀", "掌狀", "三出", "掌狀深裂", "葉狀柄", "大葉", "小葉", "心形"] },
+      { title: "葉緣／質地", items: ["鋸齒", "細鋸齒", "全緣", "波狀", "革質", "紙質", "盾形", "卵形", "披針形"] },
+      { title: "葉背／嫩葉（細微）", items: ["葉背白", "葉背粉", "鱗秕", "嫩葉紅", "有毛", "絨毛", "葉面有光澤"] },
+      { title: "葉柄／葉脈（細微）", items: ["葉柄腫脹", "葉柄有溝", "三出脈", "離基三出脈", "羽狀脈", "腺體", "腺點", "脈腋", "中脈凸起", "中脈凹陷"] },
+      { title: "樹皮／樹形／根", items: ["有刺", "板根", "呼吸根", "不定根", "樹皮縱裂", "樹皮剝落", "樹皮光滑", "皮孔", "綠色樹幹", "流膠"] },
+      { title: "氣味／汁液", items: ["香氣", "樟腦", "乳汁", "臭味"] },
+      { title: "花", items: ["白花", "紅花", "黃花", "紫花", "粉紅花", "橙花", "頭狀花序", "穗狀花序", "傘形花序"] },
+      { title: "果", items: ["果紅色", "果黑色", "果橙色", "果紫色", "果黃色", "莢果", "翅果", "蒴果", "核果", "榕果"] },
+      { title: "其他", items: ["落葉", "常綠"] }
+    ];
+
+    // 同義詞對照（關鍵字 → 可匹配的寫法）
+    const SYNONYMS = {
+      "葉背白": ["葉背白", "葉背白色", "葉背偏白", "葉背粉白", "葉底白", "葉底白色", "粉白", "銀白"],
+      "葉背粉": ["葉背粉", "粉綠", "被粉", "有粉", "可抹", "葉面蒙白色"],
+      "鱗秕": ["鱗秕", "銀白", "鱗片", "銀白色鱗秕"],
+      "嫩葉紅": ["嫩葉紅", "嫩葉紅色", "紅嫩葉", "新葉紅", "幼葉紅", "帶紅", "有紅葉", "紅色葉"],
+      "有毛": ["有毛", "被毛", "柔毛", "絨毛", "絹毛", "綿毛"],
+      "絨毛": ["絨毛", "綿毛", "柔毛"],
+      "葉柄腫脹": ["腫脹", "葉枕", "頭尾腫", "葉柄頭尾腫脹", "葉柄兩端膨大", "葉柄基部膨大"],
+      "葉柄有溝": ["有溝", "坑溝", "葉柄溝"],
+      "三出脈": ["三出脈", "基三出", "基生三出脈"],
+      "離基三出脈": ["離基三出", "離基三出脈"],
+      "羽狀脈": ["羽狀脈"],
+      "腺體": ["腺體", "腺點", "腺窩", "腺齒"],
+      "腺點": ["腺點", "腺體", "腺窩"],
+      "脈腋": ["脈腋", "脈腋腺"],
+      "有刺": ["有刺", "刺瘤", "全株有刺", "枝幹有刺", "樹幹有刺"],
+      "板根": ["板根", "有板根"],
+      "呼吸根": ["呼吸根", "氣根"],
+      "不定根": ["不定根"],
+      "樹皮縱裂": ["縱裂", "縱裂紋", "樹皮縱裂"],
+      "樹皮剝落": ["剝落", "片狀剝", "薄片", "塊狀剝", "樹皮片狀剝落", "樹皮剝落"],
+      "樹皮光滑": ["樹皮光滑", "皮光滑", "光滑"],
+      "皮孔": ["皮孔", "有皮孔", "布皮孔"],
+      "綠色樹幹": ["綠色樹幹", "樹幹綠色", "幼樹皮綠色"],
+      "流膠": ["流膠"],
+      "香氣": ["香氣", "氣味", "香味", "有香", "葉有香味"],
+      "樟腦": ["樟腦", "樟腦氣味", "樟香"],
+      "乳汁": ["乳汁", "有乳汁", "豐富乳汁"],
+      "臭味": ["臭味", "有臭"],
+      "白花": ["白花", "花白", "花白色", "白色花"],
+      "紅花": ["紅花", "花紅", "鮮紅花", "花紅色", "紅色花"],
+      "黃花": ["黃花", "花黃", "花黃色", "黃色花"],
+      "紫花": ["紫花", "花紫", "花紫色", "紫色花"],
+      "粉紅花": ["粉紅花", "花粉紅", "粉紅色花"],
+      "橙花": ["橙花", "花橙", "橙色花", "橙紅花"],
+      "果紅色": ["果紅色", "果實紅色", "果紅", "熟時紅", "紅色果"],
+      "果黑色": ["果黑色", "果實黑色", "果黑", "熟黑", "黑色果"],
+      "果橙色": ["果橙色", "果實橙色", "果橙", "橙色果"],
+      "果紫色": ["果紫色", "果實紫色", "果紫", "紫色果"],
+      "果黃色": ["果黃色", "果實黃色", "果黃", "黃色果"],
+      "莢果": ["莢果"],
+      "翅果": ["翅果"],
+      "蒴果": ["蒴果"],
+      "核果": ["核果"],
+      "榕果": ["榕果", "隱花果"],
+      "全緣": ["全緣", "葉全緣"],
+      "鋸齒": ["鋸齒", "有齒", "細鋸齒", "淺鋸齒", "密齒", "葉緣鋸齒"],
+      "細鋸齒": ["細鋸齒", "密鋸齒", "疏鋸齒"],
+      "革質": ["革質", "葉革質"],
+      "紙質": ["紙質", "葉紙質"],
+      "波狀": ["波狀", "波浪", "葉緣波狀"],
+      "大葉": ["大葉", "特大葉", "葉大"],
+      "小葉": ["小葉", "葉小"],
+      "心形": ["心形", "心型", "心形葉", "心型葉"],
+      "盾形": ["盾形", "盾形葉"],
+      "單葉": ["單葉", "單葉互生", "單葉對生"],
+      "複葉": ["複葉", "羽狀複葉", "掌狀複葉", "三出複葉"],
+      "羽狀": ["羽狀", "羽狀複葉", "羽狀葉"],
+      "奇數羽狀": ["奇數羽狀", "奇數羽狀複葉", "奇數羽狀葉"],
+      "偶數羽狀": ["偶數羽狀", "偶數羽狀複葉"],
+      "一回羽狀": ["一回羽狀", "一回羽狀複葉"],
+      "二回羽狀": ["二回羽狀", "二回羽狀複葉"],
+      "三回羽狀": ["三回羽狀", "三回羽狀複葉"],
+      "掌狀": ["掌狀", "掌狀複葉"],
+      "三出": ["三出", "三出複葉", "掌狀三出複葉"],
+      "掌狀深裂": ["掌狀深裂"],
+      "葉狀柄": ["葉狀柄", "假葉"],
+      "對生": ["對生", "葉對生", "單葉對生", "複葉對生"],
+      "互生": ["互生", "葉互生", "單葉互生", "複葉互生"],
+      "輪生": ["輪生", "假輪生"],
+      "假輪生": ["假輪生"],
+      "小葉對生": ["小葉對生"],
+      "小葉互生": ["小葉互生"],
+      "葉面有光澤": ["葉面有光澤", "有光澤", "葉有光澤"],
+      "中脈凸起": ["中脈凸起", "中脈凸"],
+      "中脈凹陷": ["中脈凹陷", "中脈凹"],
+      "頭狀花序": ["頭狀花序", "頭狀"],
+      "穗狀花序": ["穗狀花序", "穗狀"],
+      "傘形花序": ["傘形花序", "傘形"],
+      "落葉": ["落葉", "落葉性"],
+      "常綠": ["常綠", "常綠性"]
+    };
+
+    // ===== IndexedDB 本機儲存 =====
+    const LS_KEY = 'treeSearch_userTrees_v1';
+    const IDB_NAME = 'TreeSearchDB';
+    const IDB_STORE = 'userTrees';
+    let userTrees = [];
+    let idb = null;
+
+    function openIDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(IDB_NAME, 1);
+        req.onupgradeneeded = e => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE, { keyPath: 'id' });
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+    async function idbGetAll() {
+      if (!idb) return [];
+      return new Promise((resolve, reject) => {
+        const tx = idb.transaction(IDB_STORE, 'readonly');
+        const req = tx.objectStore(IDB_STORE).getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      });
+    }
+    async function idbPutAll(trees) {
+      if (!idb) throw new Error('DB未開');
+      return new Promise((resolve, reject) => {
+        const tx = idb.transaction(IDB_STORE, 'readwrite');
+        const store = tx.objectStore(IDB_STORE);
+        store.clear().onsuccess = () => trees.forEach(t => store.put(t));
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+    async function loadUserTrees() {
+      try {
+        idb = await openIDB();
+        let list = await idbGetAll();
+        if (!list.length) {
+          try {
+            const raw = localStorage.getItem(LS_KEY);
+            if (raw) {
+              const old = JSON.parse(raw);
+              if (Array.isArray(old) && old.length) {
+                list = old;
+                await idbPutAll(list);
+                try { localStorage.removeItem(LS_KEY); } catch(_){}
+              }
+            }
+          } catch(_){}
+        }
+        userTrees = (list || []).slice().sort((a,b) => (b.addedAt||'').localeCompare(a.addedAt||''));
+      } catch(e) {
+        try {
+          const raw = localStorage.getItem(LS_KEY);
+          userTrees = raw ? JSON.parse(raw) : [];
+          if (!Array.isArray(userTrees)) userTrees = [];
+        } catch(_) { userTrees = []; }
+      }
+    }
+    async function saveUserTrees() {
+      updateUserCount();
+      try {
+        if (!idb) idb = await openIDB();
+        await idbPutAll(userTrees);
+      } catch(e) {
+        try { localStorage.setItem(LS_KEY, JSON.stringify(userTrees)); }
+        catch(e2) { alert('儲存失敗：空間不足。請匯出備份或減少相片。'); throw e2; }
+      }
+    }
+    function updateUserCount() {
+      const n = userTrees.length;
+      const a = document.getElementById('userTotal');
+      const b = document.getElementById('mgmtCount');
+      if (a) a.textContent = n;
+      if (b) b.textContent = n;
+    }
+    function getAllTrees() {
+      return TREES.concat(userTrees.map(t => ({
+        name: t.name, features: t.features, family: t.family || null,
+        photo: t.photo || null, isUser: true, id: t.id
+      })));
+    }
+
+    // ===== UI =====
+    const qInput = document.getElementById('q');
+    const clearBtn = document.getElementById('clearBtn');
+    const resultsEl = document.getElementById('results');
+    const countEl = document.getElementById('count');
+    const featInner = document.getElementById('featInner');
+    const featPanel = document.getElementById('featPanel');
+    const toggleFeat = document.getElementById('toggleFeat');
+    const selBar = document.getElementById('selBar');
+    const suggestBar = document.getElementById('suggestBar');
+    const suggestChips = document.getElementById('suggestChips');
+    const headerEl = document.getElementById('header');
+    // 所有可推薦的特徵關鍵字（來自 GROUPS）
+    const ALL_FILTER_KWS = GROUPS.flatMap(g => g.items);
+    const searchWrap = document.getElementById('searchWrap');
+    const mainEl = document.getElementById('main');
+    const toTopBtn = document.getElementById('toTop');
+
+    let mode = 'and';
+    // selected: Map kw -> 'include' | 'exclude'
+    let selected = new Map();
+
+    document.getElementById('builtinTotal').textContent = TREES.length;
+
+    function updateHeaderHeight() {
+      document.documentElement.style.setProperty('--header-h', headerEl.offsetHeight + 'px');
+    }
+    updateHeaderHeight();
+    window.addEventListener('resize', updateHeaderHeight);
+    mainEl.addEventListener('scroll', () => {
+      toTopBtn.classList.toggle('show', mainEl.scrollTop > 280);
+    });
+    toTopBtn.addEventListener('click', () => mainEl.scrollTo({ top: 0, behavior: 'smooth' }));
+
+    // Build feature chips from GROUPS
+    GROUPS.forEach(g => {
+      const title = document.createElement('div');
+      title.className = 'fg-title';
+      title.textContent = g.title;
+      featInner.appendChild(title);
+      const wrap = document.createElement('div');
+      wrap.className = 'fg-chips';
+      g.items.forEach(item => {
+        const chip = document.createElement('button');
+        chip.className = 'fchip';
+        chip.textContent = item;
+        chip.dataset.kw = item;
+        let pressTimer = null, longPressed = false;
+        chip.addEventListener('pointerdown', () => {
+          longPressed = false;
+          pressTimer = setTimeout(() => {
+            longPressed = true;
+            toggleSel(item, true);
+            if (navigator.vibrate) navigator.vibrate(25);
+          }, 550);
+        });
+        const cancel = () => { if (pressTimer) clearTimeout(pressTimer); pressTimer = null; };
+        chip.addEventListener('pointerup', () => {
+          cancel();
+          if (!longPressed) toggleSel(item, false);
+        });
+        chip.addEventListener('pointerleave', cancel);
+        chip.addEventListener('pointercancel', cancel);
+        chip.addEventListener('contextmenu', e => e.preventDefault());
+        wrap.appendChild(chip);
+      });
+      featInner.appendChild(wrap);
+    });
+
+    function toggleSel(kw, asExclude) {
+      const cur = selected.get(kw);
+      if (asExclude) {
+        if (cur === 'exclude') selected.delete(kw);
+        else selected.set(kw, 'exclude');
+      } else {
+        if (cur === 'include') selected.delete(kw);
+        else if (cur === 'exclude') selected.delete(kw);
+        else selected.set(kw, 'include');
+      }
+      syncChips();
+      updateSelBar();
+      doSearch();
+    }
+
+    function syncChips() {
+      document.querySelectorAll('.fchip').forEach(c => {
+        const st = selected.get(c.dataset.kw);
+        c.classList.toggle('on', st === 'include');
+        c.classList.toggle('exclude-on', st === 'exclude');
+      });
+    }
+
+    function updateSelBar() {
+      if (!selected.size) { selBar.classList.remove('show'); selBar.innerHTML = ''; return; }
+      selBar.classList.add('show');
+      selBar.innerHTML = [...selected.entries()].map(([k, st]) =>
+        `<span class="sel-tag${st==='exclude'?' excl':''}">${st==='exclude'?'－':''}${k}<span class="x" data-x="${k}">×</span></span>`
+      ).join('');
+      selBar.querySelectorAll('.x').forEach(el => {
+        el.addEventListener('click', () => {
+          selected.delete(el.dataset.x);
+          syncChips(); updateSelBar(); doSearch();
+        });
+      });
+    }
+
+    toggleFeat.addEventListener('click', () => {
+      featPanel.classList.toggle('open');
+      toggleFeat.classList.toggle('open');
+    });
+
+    document.querySelectorAll('.mode-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        mode = btn.dataset.mode;
+        doSearch();
+      });
+    });
+
+    qInput.addEventListener('input', () => {
+      clearBtn.classList.toggle('show', qInput.value.length > 0);
+      doSearch();
+    });
+    clearBtn.addEventListener('click', () => {
+      qInput.value = ''; clearBtn.classList.remove('show'); doSearch(); qInput.focus();
+    });
+
+    function escapeHtml(s) {
+      return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    }
+    function escapeRegExp(s) {
+      return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }
+    function matchKw(hay, kw) {
+      const variants = SYNONYMS[kw] || [kw];
+      return variants.some(v => hay.includes(v.toLowerCase()));
+    }
+    function highlight(text, keywords) {
+      if (!keywords.length) return escapeHtml(text);
+      let result = escapeHtml(text);
+      const flat = new Set();
+      keywords.forEach(k => (SYNONYMS[k] || [k]).forEach(s => flat.add(s)));
+      [...flat].sort((a,b) => b.length - a.length).forEach(kw => {
+        if (!kw) return;
+        result = result.replace(new RegExp(escapeRegExp(kw), 'gi'), m => `<mark>${m}</mark>`);
+      });
+      return result;
+    }
+
+    function parseTextQuery(raw) {
+      const tokens = raw ? raw.split(/\s+/).filter(Boolean) : [];
+      const include = [], exclude = [];
+      tokens.forEach(t => {
+        if (/^[-－—]/.test(t)) {
+          const k = t.replace(/^[-－—]+/, '').trim();
+          if (k) exclude.push(k);
+        } else include.push(t);
+      });
+      return { include, exclude };
+    }
+
+    function updateSuggestions(matches, include, exclude) {
+      // 沒有條件或沒有結果 → 隱藏
+      if (!include.length || !matches.length) {
+        suggestBar.classList.remove('show');
+        suggestChips.innerHTML = '';
+        return;
+      }
+      const used = new Set([...include, ...exclude].map(s => s.toLowerCase()));
+      const counts = {};
+      ALL_FILTER_KWS.forEach(k => { counts[k] = 0; });
+
+      matches.forEach(t => {
+        const hay = (t.name + ' ' + t.features + ' ' + (t.family || '')).toLowerCase();
+        ALL_FILTER_KWS.forEach(k => {
+          if (used.has(k.toLowerCase())) return;
+          if (matchKw(hay, k)) counts[k]++;
+        });
+      });
+
+      // 只推介：在目前結果中出現，且不是已選/已排除；至少出現 2 次（結果少時 ≥1）
+      const minCount = matches.length >= 8 ? 2 : 1;
+      const ranked = ALL_FILTER_KWS
+        .filter(k => counts[k] >= minCount)
+        .sort((a, b) => counts[b] - counts[a] || a.localeCompare(b, 'zh-Hant'))
+        .slice(0, 8);
+
+      if (!ranked.length) {
+        suggestBar.classList.remove('show');
+        suggestChips.innerHTML = '';
+        return;
+      }
+
+      suggestBar.classList.add('show');
+      suggestChips.innerHTML = ranked.map(k =>
+        `<button type="button" class="schip" data-kw="${k}">${k}<span class="cnt">${counts[k]}</span></button>`
+      ).join('');
+
+      suggestChips.querySelectorAll('.schip').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const kw = btn.dataset.kw;
+          selected.set(kw, 'include');
+          syncChips();
+          updateSelBar();
+          doSearch();
+        });
+      });
+    }
+
+    function doSearch() {
+      const { include: textInc, exclude: textExc } = parseTextQuery(qInput.value.trim());
+      const featInc = [...selected.entries()].filter(([,s]) => s === 'include').map(([k]) => k);
+      const featExc = [...selected.entries()].filter(([,s]) => s === 'exclude').map(([k]) => k);
+      const include = [...new Set([...textInc, ...featInc])];
+      const exclude = [...new Set([...textExc, ...featExc])];
+      const all = getAllTrees();
+
+      if (!include.length && !exclude.length) {
+        suggestBar.classList.remove('show');
+        suggestChips.innerHTML = '';
+        countEl.textContent = '';
+        resultsEl.innerHTML = `
+          <div class="empty"><div class="big">🌿</div>
+            <p>點選特徵或輸入關鍵字開始搜尋</p></div>
+          <div class="tip-box">
+            <strong>認普通葉（全緣・單葉・互生）小技巧：</strong><br>
+            先選「互生 + 單葉 + 全緣」，再加一個細微特徵，例如：葉背白、腺體、嫩葉紅、樟腦、皮孔、葉柄腫脹。每多一個條件，候選會明顯減少。<br>
+            <span style="color:#678">長按標籤可改為排除（－）；點選標籤旁 × 可取消。</span>
+          </div>`;
+        return;
+      }
+
+      const matches = all.filter(t => {
+        const hay = (t.name + ' ' + t.features + ' ' + (t.family || '')).toLowerCase();
+        if (exclude.some(k => matchKw(hay, k))) return false;
+        if (!include.length) return true;
+        if (mode === 'and') return include.every(k => matchKw(hay, k));
+        return include.some(k => matchKw(hay, k));
+      });
+
+      matches.sort((a, b) => {
+        const score = t => {
+          const hay = (t.name + ' ' + t.features).toLowerCase();
+          return include.reduce((s, k) => {
+            const vars = SYNONYMS[k] || [k];
+            return s + vars.reduce((ss, v) => ss + (hay.split(v.toLowerCase()).length - 1), 0);
+          }, 0);
+        };
+        return score(b) - score(a) || a.name.length - b.name.length;
+      });
+
+      updateSuggestions(matches, include, exclude);
+
+      const exclNote = exclude.length ? `（已排除：${exclude.join('、')}）` : '';
+      countEl.innerHTML = `找到 <span>${matches.length}</span> 個可能品種${exclNote ? ' <span style="color:#888;font-weight:400">' + exclNote + '</span>' : ''}`;
+
+      if (!matches.length) {
+        resultsEl.innerHTML = `<div class="empty"><div class="big">🔍</div>
+          <p>沒有符合的品種<br>試試減少條件，或改用 OR 模式</p></div>`;
+        return;
+      }
+
+      resultsEl.innerHTML = matches.map(t => {
+        const fam = t.family ? `<span class="family-tag">${escapeHtml(t.family)}</span>` : '';
+        const userBadge = t.isUser ? `<span class="user-tag">本機</span>` : '';
+        const searchName = t.name.split(/[,，／/]/)[0].trim();
+        const hktreeUrl = `https://www.google.com/search?q=${encodeURIComponent('site:hktree.com ' + searchName)}`;
+        const hkcwwUrl = `https://www.google.com/search?q=${encodeURIComponent('site:hkcww.org ' + searchName)}`;
+        const photoHtml = t.photo ? `<div class="card-photo"><img src="${t.photo}" alt="" loading="lazy" /></div>` : '';
+        const delBtn = t.isUser ? `<button class="del-btn" data-id="${t.id}">刪除</button>` : '';
+        return `<article class="card${t.isUser ? ' user-added' : ''}">
+          <div class="card-name">${highlight(t.name, include)} ${fam}${userBadge}</div>
+          <div class="card-features">${highlight(t.features, include)}</div>
+          ${photoHtml}
+          <div class="card-links">
+            <a href="${hktreeUrl}" target="_blank" rel="noopener">🌳 樹木谷</a>
+            <a href="${hkcwwUrl}" target="_blank" rel="noopener">🌿 柴娃娃植物網</a>
+            ${delBtn}
+          </div>
+        </article>`;
+      }).join('');
+
+      resultsEl.querySelectorAll('.del-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          if (!confirm('確定刪除此自訂品種？')) return;
+          userTrees = userTrees.filter(t => t.id !== btn.dataset.id);
+          try { await saveUserTrees(); } catch(_){}
+          doSearch();
+        });
+      });
+    }
+
+    // ===== Add species =====
+    const addModal = document.getElementById('addModal');
+    const fName = document.getElementById('fName');
+    const fFamily = document.getElementById('fFamily');
+    const fFeatures = document.getElementById('fFeatures');
+    const fPhoto = document.getElementById('fPhoto');
+    const photoArea = document.getElementById('photoArea');
+    const photoPreview = document.getElementById('photoPreview');
+    let currentPhotoData = null;
+
+    document.getElementById('addBtn').addEventListener('click', () => {
+      fName.value = ''; fFamily.value = ''; fFeatures.value = '';
+      currentPhotoData = null; photoArea.classList.remove('has-photo');
+      photoPreview.src = ''; fPhoto.value = '';
+      addModal.classList.add('show');
+      setTimeout(() => fName.focus(), 80);
+    });
+    function closeAdd() { addModal.classList.remove('show'); }
+    document.getElementById('closeAdd').addEventListener('click', closeAdd);
+    document.getElementById('cancelAdd').addEventListener('click', closeAdd);
+    addModal.addEventListener('click', e => { if (e.target === addModal) closeAdd(); });
+
+    fPhoto.addEventListener('change', async () => {
+      const file = fPhoto.files[0];
+      if (!file) return;
+      try {
+        const dataUrl = await compressImage(file, 720, 0.65);
+        currentPhotoData = dataUrl;
+        photoPreview.src = dataUrl;
+        photoArea.classList.add('has-photo');
+      } catch(err) { alert('相片處理失敗'); }
+    });
+    document.getElementById('photoRemove').addEventListener('click', e => {
+      e.stopPropagation();
+      currentPhotoData = null; photoPreview.src = '';
+      photoArea.classList.remove('has-photo'); fPhoto.value = '';
+    });
+
+    function compressImage(file, maxSide, quality) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        const url = URL.createObjectURL(file);
+        img.onload = () => {
+          URL.revokeObjectURL(url);
+          let w = img.width, h = img.height;
+          if (w > maxSide || h > maxSide) {
+            if (w > h) { h = Math.round(h * maxSide / w); w = maxSide; }
+            else { w = Math.round(w * maxSide / h); h = maxSide; }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w; canvas.height = h;
+          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+          resolve(canvas.toDataURL('image/jpeg', quality));
+        };
+        img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('load')); };
+        img.src = url;
+      });
+    }
+
+    document.getElementById('saveAdd').addEventListener('click', async () => {
+      const name = fName.value.trim();
+      const family = fFamily.value.trim() || null;
+      const features = fFeatures.value.trim();
+      if (!name) { alert('請輸入品種名稱'); fName.focus(); return; }
+      if (!features) { alert('請輸入特徵描述'); fFeatures.focus(); return; }
+      const entry = {
+        id: 'u_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+        name, family, features, photo: currentPhotoData || null,
+        addedAt: new Date().toISOString()
+      };
+      userTrees.unshift(entry);
+      try {
+        await saveUserTrees();
+        closeAdd();
+        qInput.value = name; clearBtn.classList.add('show'); doSearch();
+        alert(`已新增「${name}」並儲存到本機。`);
+      } catch(e) {
+        userTrees = userTrees.filter(t => t.id !== entry.id);
+        updateUserCount();
+        alert('儲存失敗，請再試或先不附相片。');
+      }
+    });
+
+    // ===== Management =====
+    const mgmtModal = document.getElementById('mgmtModal');
+    document.getElementById('mgmtBtn').addEventListener('click', () => {
+      updateUserCount(); mgmtModal.classList.add('show');
+    });
+    function closeMgmt() { mgmtModal.classList.remove('show'); }
+    document.getElementById('closeMgmt').addEventListener('click', closeMgmt);
+    document.getElementById('closeMgmt2').addEventListener('click', closeMgmt);
+    mgmtModal.addEventListener('click', e => { if (e.target === mgmtModal) closeMgmt(); });
+
+    document.getElementById('exportBtn').addEventListener('click', () => {
+      if (!userTrees.length) { alert('目前沒有自訂品種。'); return; }
+      const blob = new Blob([JSON.stringify(userTrees, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `樹木自訂資料_${new Date().toISOString().slice(0,10)}.json`;
+      a.click(); URL.revokeObjectURL(a.href);
+    });
+    document.getElementById('importBtn').addEventListener('click', () => document.getElementById('importFile').click());
+    document.getElementById('importFile').addEventListener('change', e => {
+      const file = e.target.files[0]; if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async () => {
+        try {
+          const data = JSON.parse(reader.result);
+          if (!Array.isArray(data)) throw new Error('格式不正確');
+          const valid = data.filter(t => t && t.name && t.features);
+          if (!valid.length) { alert('沒有有效資料'); return; }
+          if (!confirm(`匯入 ${valid.length} 筆？`)) return;
+          valid.forEach(t => {
+            t.id = 'u_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+            if (!t.addedAt) t.addedAt = new Date().toISOString();
+          });
+          userTrees = valid.concat(userTrees);
+          await saveUserTrees(); doSearch();
+          alert(`成功匯入 ${valid.length} 筆`); closeMgmt();
+        } catch(err) { alert('匯入失敗：' + (err.message || '')); }
+        e.target.value = '';
+      };
+      reader.readAsText(file);
+    });
+    document.getElementById('clearUserBtn').addEventListener('click', async () => {
+      if (!userTrees.length) { alert('目前沒有自訂品種'); return; }
+      if (!confirm(`確定清除全部 ${userTrees.length} 筆？`)) return;
+      userTrees = [];
+      try { await saveUserTrees(); } catch(_){}
+      doSearch(); alert('已清除'); closeMgmt();
+    });
+
+    (async function init() {
+      try { await loadUserTrees(); updateUserCount(); } catch(e) { console.error(e); }
+      doSearch();
+    })();
+  </script>
+</body>
+</html>
